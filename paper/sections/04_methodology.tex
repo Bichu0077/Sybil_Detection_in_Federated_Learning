@@ -1,0 +1,126 @@
+\section{Proposed Defense Methodology}
+
+\subsection{Cryptographic Key Derivation Schedule}
+The defense architecture ensures that the random projection matrix $R_t \in \mathbb{R}^{k \times d}$ is computationally unpredictable to the adversary and computationally independent across communication rounds.
+
+The server maintains a 32-byte (256-bit) master secret key $K \in \{0, 1\}^{256}$. At the beginning of each federated round $t$, the server derives a round-specific key $K_t$ using the HMAC-based Extract-and-Expand Key Derivation Function (HKDF-SHA256, RFC 5869) \cite{krawczyk2010hkdf}:
+\begin{align}
+    \text{PRK} &= \text{HMAC-SHA256}(\text{salt}, K) \\
+    K_t &= \text{HKDF-Expand}(\text{PRK}, \text{info}_t, L=32)
+\end{align}
+where the protocol salt is fixed to the ASCII string $\text{salt} = \texttt{"sybil-fl|hkdf-salt|v1"}$, and the context information string incorporates the protocol identifier, purpose, version, and round counter:
+\begin{equation}
+    \text{info}_t = \texttt{"sybil-fl|projection|v1|round=} t\texttt{"}
+\end{equation}
+Under the standard cryptographic assumption that HMAC-SHA256 functions as a pseudorandom function (PRF), the extracted round keys $K_t$ are computationally indistinguishable from uniform random 256-bit strings and independent across rounds: disclosure of one $K_t$ reveals nothing about the others. Disclosure of the master key $K$ reveals all of them.
+
+\subsection{Dense Rademacher Projection Generation}
+To generate the projection matrix $R_t$, the server expands $K_t$ into an extendable pseudorandom bitstream using SHAKE-256 (NIST FIPS 202) \cite{fips202}. The input to SHAKE-256 prefixes $K_t$ with an explicit domain separator incorporating the matrix dimensions:
+\begin{equation}
+\begin{split}
+    \text{label} = {} & \texttt{"|sybil-fl|projection-matrix} \\
+    & \texttt{|v1|k=} k \texttt{|d=} d\texttt{"}
+\end{split}
+\end{equation}
+The server queries SHAKE-256 for $\lceil (k \cdot d) / 8 \rceil$ bytes and unpacks the bits $b_{i \cdot d + j} \in \{0, 1\}$ (read most-significant-bit first) for each row $i \in \{0, \dots, k-1\}$ and column $j \in \{0, \dots, d-1\}$.
+
+Each entry of $R_t$ is constructed as a scaled Rademacher random variable:
+\begin{equation}
+    R_t[i, j] = \frac{1 - 2 \cdot b_{i \cdot d + j}}{\sqrt{k}} \in \left\{ -\frac{1}{\sqrt{k}}, +\frac{1}{\sqrt{k}} \right\}
+\end{equation}
+By construction, each entry has zero mean ($\mathbb{E}[R_{ij}] = 0$) and variance $\text{Var}(R_{ij}) = 1/k$. As proven by Achlioptas \cite{achlioptas2003database}, dense Rademacher projections satisfy the Johnson--Lindenstrauss lemma with identical asymptotic concentration bounds to Gaussian matrices, while avoiding costly Box--Muller or inverse-CDF floating-point transforms.
+
+\subsection{Update Normalization and Dimension Reduction}
+Upon receiving client parameter differentials $\Delta_i \in \mathbb{R}^d$, the server inspects each vector for numerical validity. Non-finite vectors or vectors with Euclidean norm below $\text{tol} = 10^{-12}$ are marked degenerate: they are neither clustered nor flagged. Non-finite updates are also rejected from aggregation.
+
+For each valid client update, the server normalizes the vector to unit Euclidean norm:
+\begin{equation}
+    \hat{\Delta}_i = \frac{\Delta_i}{\|\Delta_i\|_2} \in \mathbb{R}^d
+\end{equation}
+The server then applies the secret projection operator:
+\begin{equation}
+    z_i = R_t \hat{\Delta}_i \in \mathbb{R}^k
+\end{equation}
+and re-normalizes the projected vector to unit length:
+\begin{equation}
+    \hat{z}_i = \frac{z_i}{\|z_i\|_2} \in \mathbb{R}^k
+\end{equation}
+Re-normalization is necessary because random projections preserve norms only approximately within an $\epsilon$-envelope; normalizing $\hat{z}_i$ ensures that subsequent inner products strictly represent cosine similarities.
+
+\subsection{Hierarchical Clustering and Filtering}
+The server computes the symmetric $N \times N$ pairwise cosine similarity matrix $S \in [-1, 1]^{N \times N}$:
+\begin{equation}
+    S_{ij} = \hat{z}_i^T \hat{z}_j
+\end{equation}
+Values are clamped to $[-1, 1]$ and symmetrized as $S \leftarrow (S + S^T) / 2$ to correct for minor floating-point asymmetry. For comparison, the full-dimensional reference detector executes the identical pipeline using unprojected normalized updates: $S_{ij}^{\text{full}} = \hat{\Delta}_i^T \hat{\Delta}_j$.
+
+The similarity matrix is mapped to a cosine distance metric:
+\begin{equation}
+    D_{ij} = 1 - S_{ij} \in [0, 2]
+\end{equation}
+The server performs agglomerative hierarchical clustering using average linkage. The distance between two clusters $\mathcal{C}_A$ and $\mathcal{C}_B$ is defined as the mean pairwise distance between their constituent elements:
+\begin{equation}
+    d_{\text{avg}}(\mathcal{C}_A, \mathcal{C}_B) = \frac{1}{|\mathcal{C}_A| |\mathcal{C}_B|} \sum_{u \in \mathcal{C}_A} \sum_{v \in \mathcal{C}_B} D_{uv}
+\end{equation}
+The resulting cluster hierarchy is cut at a distance threshold $\tau$. Two groups merge if and only if their average cosine distance does not exceed $\tau$.
+
+Because colluding Sybils train on shared adversarial objectives, they coalesce into dense clusters. Honest clients, by contrast, exhibit diverse update directions due to non-IID data partitions and independent mini-batch sequencing. The server flags any cluster containing at least $m_{\text{min}}$ participants as malicious:
+\begin{equation}
+    \mathcal{F}_t = \{ i \in \{1, \dots, N\} \mid |\text{cluster}(i)| \ge m_{\text{min}} \}
+\end{equation}
+In our configuration, $m_{\text{min}} = 3$.
+
+\subsection{Filtered Model Aggregation}
+Let $\mathcal{A}_t = \{ i \mid i \notin \mathcal{F}_t,\ \Delta_i \text{ finite} \}$ denote the set of unflagged clients whose updates are finite. If $\mathcal{A}_t \neq \emptyset$, the server computes the new global parameter vector via standard sample-weighted FedAvg using the \textbf{original, unnormalized} client differentials:
+\begin{equation}
+    w_{t+1} = w_t + \sum_{i \in \mathcal{A}_t} \frac{n_i}{\sum_{j \in \mathcal{A}_t} n_j} \Delta_i
+\end{equation}
+In the rare event that all clients are excluded ($\mathcal{A}_t = \emptyset$), the server skips the round, maintaining $w_{t+1} = w_t$. The full round procedure is summarized in Algorithm~\ref{alg:defense}.
+
+\begin{algorithm}[t]
+\caption{Cryptographic Random Projection Sybil Defense}
+\label{alg:defense}
+\begin{algorithmic}[1]
+\REQUIRE Master key $K \in \{0, 1\}^{256}$, current parameters $w_t \in \mathbb{R}^d$, client updates $\{\Delta_i\}_{i=1}^N$, sample counts $\{n_i\}_{i=1}^N$, target dimension $k$, threshold $\tau$, minimum cluster size $m_{\text{min}}$.
+\ENSURE Updated global parameters $w_{t+1}$.
+\STATE Derive round key: $K_t \leftarrow \text{HKDF-SHA256}(K, \text{salt}, \text{info}_t, 32)$
+\STATE Generate projection matrix $R_t \in \{-\frac{1}{\sqrt{k}}, +\frac{1}{\sqrt{k}}\}^{k \times d}$ using $\text{SHAKE-256}(K_t \parallel \text{label})$
+\FOR{each client $i \in \{1, \dots, N\}$}
+    \IF{$\Delta_i$ is non-finite \OR $\|\Delta_i\|_2 < 10^{-12}$}
+        \STATE Mark client $i$ invalid
+    \ELSE
+        \STATE $\hat{\Delta}_i \leftarrow \Delta_i / \|\Delta_i\|_2$
+        \STATE $z_i \leftarrow R_t \hat{\Delta}_i$
+        \STATE $\hat{z}_i \leftarrow z_i / \|z_i\|_2$
+    \ENDIF
+\ENDFOR
+\STATE Compute similarity matrix: $S_{ij} \leftarrow \hat{z}_i^T \hat{z}_j$ for valid clients
+\STATE Compute cosine distance matrix: $D_{ij} \leftarrow 1 - S_{ij}$
+\STATE Perform average-linkage hierarchical clustering on $D$
+\STATE Form clusters by cutting dendrogram at distance $\tau$
+\STATE Flag set: $\mathcal{F}_t \leftarrow \{ i \mid |\text{cluster}(i)| \ge m_{\text{min}} \}$
+\STATE Accepted set: $\mathcal{A}_t \leftarrow \{ i \mid \Delta_i \text{ is finite and } i \notin \mathcal{F}_t \}$
+\IF{$\mathcal{A}_t = \emptyset$}
+    \STATE $w_{t+1} \leftarrow w_t$ \COMMENT{Fallback: skip round}
+\ELSE
+    \STATE $w_{t+1} \leftarrow w_t + \sum_{i \in \mathcal{A}_t} \frac{n_i}{\sum_{j \in \mathcal{A}_t} n_j} \Delta_i$
+\ENDIF
+\RETURN $w_{t+1}$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Complexity and Storage Trade-offs}
+\begin{itemize}
+    \item \textbf{Computational Complexity:} In the full-dimensional detector, computing the pairwise similarity matrix requires $O(N^2 d)$ operations. In the projected detector, the server performs:
+    \begin{enumerate}
+        \item Matrix generation: $O(k d)$ operations to expand stream bits and scale values.
+        \item Matrix-vector projection: $O(N d k)$ operations to project $N$ client updates.
+        \item Projected similarity: $O(N^2 k)$ operations.
+    \end{enumerate}
+    The total computational cost is $O(k d + N d k + N^2 k)$. When $N \ll d$, the $N d k$ term dominates. A break-even point occurs when $N^2 d > k d + N d k + N^2 k$, or approximately:
+    \begin{equation}
+        N > \frac{k\,(1 + 1/N)}{1 - k/d} \approx k \quad (k \ll d,\ N \gg 1)
+    \end{equation}
+    in operation counts. Constant factors, chiefly matrix generation, move the measured break-even point higher, to between $N = 100$ and $N = 200$ on our hardware (Section~\ref{sec:results_cost}).
+    \item \textbf{Storage Complexity:} If historical client representations are retained for temporal momentum or tracking, storing full-dimensional updates requires $N \cdot d$ 32-bit floats. Storing projected representations requires $N \cdot k$ floats. For $d = 46,730$ and $k = 64$, this represents a reduction of $d / k \approx 730.15\times$ in the stored detection representations. The original updates must still be held during a round for aggregation, so total server memory does not shrink by this factor.
+\end{itemize}

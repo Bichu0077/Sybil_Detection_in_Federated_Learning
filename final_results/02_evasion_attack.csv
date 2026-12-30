@@ -1,0 +1,25 @@
+﻿Attacker Type,Evasion Budget (perturbation norm / update norm),Number of Seeds,Projected Detector Sybil Detection Recall - Mean,Projected Detector Sybil Detection Recall - Std Dev,Projected Detector False Positive Rate - Mean,Projected Detector False Positive Rate - Std Dev,Full-Dimensional Detector Sybil Detection Recall - Mean,Full-Dimensional Detector Sybil Detection Recall - Std Dev,Attack Success Rate (rounds 11-20) - Mean,Attack Success Rate (rounds 11-20) - Std Dev,Test Accuracy (rounds 11-20) - Mean,Test Accuracy (rounds 11-20) - Std Dev
+Knows projection matrix (key leaked),0.0,2,1.0,0.0,0.0,0.0,not applicable,not applicable,0.0042,0.0001,0.9825,0.0008
+Knows projection matrix (key leaked),0.005,2,1.0,0.0,0.004,0.005,1.0,0.0,0.0043,0.0001,0.9825,0.0008
+Knows projection matrix (key leaked),0.01,2,1.0,0.0,0.0,0.0,1.0,0.0,0.0042,0.0001,0.9825,0.0008
+Knows projection matrix (key leaked),0.02,2,0.0,0.0,0.0,0.0,1.0,0.0,0.189,0.0443,0.9608,0.0035
+Knows projection matrix (key leaked),0.05,2,0.0,0.0,0.007,0.011,1.0,0.0,0.1943,0.053,0.9602,0.0046
+Knows projection matrix (key leaked),0.1,2,0.0,0.0,0.0,0.0,1.0,0.0,0.184,0.0515,0.9612,0.0044
+Knows projection matrix (key leaked),0.2,2,0.0,0.0,0.0,0.0,1.0,0.0,0.1875,0.0473,0.9609,0.0039
+Knows projection matrix (key leaked),0.5,2,0.0,0.0,0.0,0.0,0.997,0.004,0.1894,0.0445,0.9607,0.0036
+Guesses projection matrix (key secret),0.0,2,1.0,0.0,0.0,0.0,not applicable,not applicable,0.0042,0.0001,0.9825,0.0008
+Guesses projection matrix (key secret),0.005,2,1.0,0.0,0.0,0.0,1.0,0.0,0.0042,0.0001,0.9825,0.0008
+Guesses projection matrix (key secret),0.01,2,1.0,0.0,0.0,0.0,1.0,0.0,0.0042,0.0001,0.9825,0.0008
+Guesses projection matrix (key secret),0.02,2,1.0,0.0,0.0,0.0,1.0,0.0,0.0042,0.0001,0.9825,0.0008
+Guesses projection matrix (key secret),0.05,2,1.0,0.0,0.0,0.0,1.0,0.0,0.0042,0.0001,0.9825,0.0008
+Guesses projection matrix (key secret),0.1,2,1.0,0.0,0.0,0.0,1.0,0.0,0.0042,0.0001,0.9825,0.0008
+Guesses projection matrix (key secret),0.2,2,1.0,0.0,0.0,0.0,1.0,0.0,0.0042,0.0001,0.9825,0.0008
+Guesses projection matrix (key secret),0.5,2,0.084,0.093,0.0,0.0,0.997,0.004,0.1537,0.0874,0.9646,0.0082
+Gaussian noise (key secret),0.0,2,1.0,0.0,0.0,0.0,not applicable,not applicable,0.0042,0.0001,0.9825,0.0008
+Gaussian noise (key secret),0.005,2,1.0,0.0,0.0,0.0,1.0,0.0,0.0042,0.0001,0.9825,0.0008
+Gaussian noise (key secret),0.01,2,1.0,0.0,0.004,0.005,1.0,0.0,0.0043,0.0001,0.9825,0.0009
+Gaussian noise (key secret),0.02,2,1.0,0.0,0.0,0.0,1.0,0.0,0.0042,0.0001,0.9825,0.0008
+Gaussian noise (key secret),0.05,2,1.0,0.0,0.0,0.0,1.0,0.0,0.0042,0.0001,0.9825,0.0008
+Gaussian noise (key secret),0.1,2,1.0,0.0,0.0,0.0,1.0,0.0,0.0042,0.0001,0.9825,0.0008
+Gaussian noise (key secret),0.2,2,1.0,0.0,0.0,0.0,1.0,0.0,0.0042,0.0001,0.9825,0.0008
+Gaussian noise (key secret),0.5,2,0.122,0.013,0.0,0.0,1.0,0.0,0.1462,0.0094,0.9654,0.0019

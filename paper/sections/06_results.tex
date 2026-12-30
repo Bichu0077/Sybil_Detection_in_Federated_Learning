@@ -1,0 +1,191 @@
+\section{Results and Discussion}
+
+\subsection{Preservation of Pairwise Similarity and Distortion (E1)}
+We first investigate whether projecting updates into a low-dimensional subspace preserves the geometric structure required for clustering. Table~\ref{tab:distortion} reports the distortion in pairwise cosine similarities across dimensions $k \in \{16, 32, 64, 128, 256\}$, computed across all client pairs for the clean and attacked FedAvg runs on held-out seeds 1--3. Each entry is a per-round statistic averaged over all rounds and runs, so the maximum column is a mean per-round maximum.
+
+\begin{table}[htbp]
+\caption{Cosine Distortion and Group Separation vs. Projection Dimension $k$ (Seeds 1--3)}
+\label{tab:distortion}
+\begin{center}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{rcccccc}
+\toprule
+$k$ & Mean Error & $p_{95}$ Error & Max Error & $\bar{S}_{\text{syb-syb}}$ & $\bar{S}_{\text{hon-hon}}$ & $\bar{S}_{\text{syb-hon}}$ \\
+\midrule
+Full & 0.0000 & 0.0000 & 0.0000 & 0.9815 & 0.1639 & -0.2000 \\
+16 & 0.1839 & 0.4454 & 0.6441 & 0.9809 & 0.1696 & -0.1657 \\
+32 & 0.1299 & 0.3171 & 0.4792 & 0.9816 & 0.1586 & -0.1878 \\
+64 & 0.0899 & 0.2221 & 0.3426 & 0.9814 & 0.1690 & -0.2112 \\
+128 & 0.0642 & 0.1614 & 0.2464 & 0.9824 & 0.1647 & -0.1986 \\
+256 & 0.0451 & 0.1128 & 0.1713 & 0.9815 & 0.1652 & -0.1999 \\
+\bottomrule
+\end{tabular}}
+\end{center}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.48\textwidth]{figures/fig4_distortion_vs_k.png}\hfill
+\includegraphics[width=0.48\textwidth]{figures/fig3_detection_vs_k.png}
+\caption{Dimensionality reduction trade-offs across projection dimension $k \in [16, 256]$ (seeds 1--3): (Left) Pairwise cosine distortion between projected and full-dimensional updates, illustrating theoretical $1/\sqrt{k}$ decay; (Right) Shadow detection $F_1$ score on attacked runs and false-positive rate on clean runs. Group separation remains intact down to $k=16$.}
+\label{fig:k_tradeoffs}
+\end{figure*}
+
+As predicted by the Johnson--Lindenstrauss lemma, the mean absolute error scales inversely with $\sqrt{k}$, halving each time $k$ quadruples (from 0.1839 at $k=16$ down to 0.0899 at $k=64$, and 0.0451 at $k=256$, shown in Fig.~\ref{fig:k_tradeoffs}, left). 
+
+More critically, group structure remains intact across all tested dimensions. In full-dimensional space, the mean pairwise cosine similarity between Sybil clients is $\bar{S}_{\text{syb-syb}} = 0.9815$, whereas honest pairs exhibit $\bar{S}_{\text{hon-hon}} = 0.1639$, and cross-group pairs exhibit $\bar{S}_{\text{syb-hon}} = -0.2000$. Under projection to $k=64$, these values remain nearly identical: 0.9814, 0.1690, and -0.2112, respectively. The separation between the Sybil cluster and honest clients ($\Delta S \approx 0.81$) substantially exceeds the 95th percentile projection distortion (0.2221 at $k=64$). Consequently, as detailed in Fig.~\ref{fig:k_tradeoffs} (right), shadow scoring on undefended runs shows that the projected detector achieves near-perfect detection down to $k=16$ ($F_1 = 0.991 \pm 0.008$), reaching $F_1 = 1.000 \pm 0.000$ and zero false positives at $k=64$ ($\tau = 0.15$).
+
+\subsection{Defense Efficacy Under Poisoning Attack (E2)}
+We next evaluate end-to-end model performance and attack mitigation across 20 communication rounds on held-out seeds 1--3. Table~\ref{tab:defences} summarizes test accuracy, attack success rate (ASR), detection scores, and detector time per round. $F_1$ is not meaningful in clean runs, which contain no Sybils. Fig.~\ref{fig:rounds} plots accuracy and ASR trajectories across rounds.
+
+\begin{table*}[t]
+\caption{Performance Comparison of Defenses Under Clean and Attacked Scenarios (Held-out Seeds 1--3)}
+\label{tab:defences}
+\begin{center}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lllcccccc}
+\toprule
+Scenario & Defense & Seeds & Accuracy (r11--20) & ASR (r11--20) & Detection $F_1$ & FPR & Skipped Rounds & Detector (ms/round) \\
+\midrule
+Clean & FedAvg & 3 & $0.9828 \pm 0.0009$ & $0.0041 \pm 0.0011$ & --- & --- & --- & --- \\
+Clean & Coordinate Median & 3 & $0.9795 \pm 0.0007$ & $0.0049 \pm 0.0013$ & --- & --- & --- & --- \\
+Clean & Full-dim Detector & 3 & $0.9827 \pm 0.0008$ & $0.0040 \pm 0.0011$ & n/a & $0.011 \pm 0.004$ & 0 & $10.8 \pm 0.5$ \\
+Clean & Projected Detector ($k=64$) & 3 & $0.9828 \pm 0.0009$ & $0.0041 \pm 0.0011$ & n/a & $0.000 \pm 0.000$ & 0 & $40.1 \pm 1.4$ \\
+\midrule
+Attack & FedAvg (Undefended) & 3 & $0.9617 \pm 0.0032$ & $0.1815 \pm 0.0374$ & --- & --- & --- & --- \\
+Attack & Coordinate Median & 3 & $0.9532 \pm 0.0014$ & $0.0750 \pm 0.0144$ & --- & --- & --- & --- \\
+Attack & Full-dim Detector & 3 & $0.9828 \pm 0.0008$ & $0.0039 \pm 0.0009$ & $0.989 \pm 0.002$ & $0.009 \pm 0.001$ & 0 & $14.5 \pm 0.7$ \\
+Attack & Projected Detector ($k=64$) & 3 & $0.9828 \pm 0.0008$ & $0.0038 \pm 0.0008$ & $1.000 \pm 0.000$ & $0.000 \pm 0.000$ & 0 & $44.5 \pm 2.2$ \\
+\bottomrule
+\end{tabular}}
+\end{center}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.48\textwidth]{figures/fig1_accuracy_rounds.png}\hfill
+\includegraphics[width=0.48\textwidth]{figures/fig2_asr_rounds.png}
+\caption{Training and attack dynamics across communication rounds under attack (seeds 1--3), with the unattacked FedAvg run for reference: (Left) Clean test accuracy; (Right) Attack success rate (ASR). Shaded bands represent $\pm 1$ population standard deviation across seeds. Both detectors restore accuracy to 0.9828 and suppress ASR to baseline levels ($\le 0.004$).}
+\label{fig:rounds}
+\end{figure*}
+
+In the absence of defense, the 8 Sybils degrade global model accuracy from 0.9828 to $0.9617 \pm 0.0032$, while elevating ASR from the benign baseline of 0.0041 to $0.1815 \pm 0.0374$. As illustrated in Fig.~\ref{fig:rounds} (right), undefended ASR oscillates heavily between rounds, with the three-seed mean peaking near 0.40.
+
+The coordinate-wise median baseline only partly suppresses the attack, leaving ASR at $0.0750 \pm 0.0144$. Crucially, the coordinate median harms classification accuracy across both scenarios, achieving only 0.9795 in clean runs and 0.9532 under attack.
+
+In contrast, both the full-dimensional and projected detectors reduce ASR to the no-attack level. Under the projected detector ($k=64, \tau=0.15$), every Sybil is flagged in every communication round across all three seeds, achieving $F_1 = 1.000 \pm 0.000$ and zero false positives ($\text{FPR} = 0.000 \pm 0.000$). Global test accuracy recovers completely to $0.9828 \pm 0.0008$, and ASR remains suppressed at $0.0038 \pm 0.0008$. No communication rounds were skipped. The full-dimensional detector achieves comparable mitigation (accuracy 0.9828, ASR 0.0039), but flags a small number of honest clients ($\text{FPR} = 0.009 \pm 0.001$, $F_1 = 0.989 \pm 0.002$) because its tuned threshold $\tau = 0.25$ sits nearer the boundary of its seed-0 tuning plateau. When no attack is present, neither detector reduces clean accuracy. With only 28 clients, however, the projected detector is slower than the full-dimensional one (about 40--45~ms against 11--15~ms per round); its runtime benefit appears only at larger scale (Section~\ref{sec:results_cost}).
+
+\subsection{Robustness to Data Heterogeneity (E3)}
+\label{sec:results_skew}
+A common concern in similarity-based defenses is that data heterogeneity might lead honest clients to look dissimilar or cause honest clients to inadvertently cluster. Table~\ref{tab:label_skew} and Fig.~\ref{fig:scaling_and_skew} (right) report detection metrics across Dirichlet concentrations $\alpha \in \{0.1, 0.5, 5.0\}$ on seeds 1--2.
+
+\begin{table}[htbp]
+\caption{Sensitivity to Dirichlet Label Skew $\alpha$ (Seeds 1--2)}
+\label{tab:label_skew}
+\begin{center}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{rllccc}
+\toprule
+$\alpha$ & Detector & $\tau$ & Clean FPR & Attack FPR & Attack $F_1$ \\
+\midrule
+0.1 & Full & 0.25 & $0.000 \pm 0.000$ & $0.004 \pm 0.005$ & $0.995 \pm 0.007$ \\
+0.1 & Projected & 0.15 & $0.000 \pm 0.000$ & $0.000 \pm 0.000$ & $1.000 \pm 0.000$ \\
+\midrule
+0.5 & Full & 0.25 & $0.011 \pm 0.005$ & $0.011 \pm 0.005$ & $0.986 \pm 0.006$ \\
+0.5 & Projected & 0.15 & $0.000 \pm 0.000$ & $0.000 \pm 0.000$ & $1.000 \pm 0.000$ \\
+\midrule
+5.0 & Full & 0.25 & $0.091 \pm 0.005$ & $0.092 \pm 0.004$ & $0.896 \pm 0.004$ \\
+5.0 & Projected & 0.15 & $0.039 \pm 0.009$ & $0.041 \pm 0.019$ & $0.951 \pm 0.022$ \\
+\bottomrule
+\end{tabular}}
+\end{center}
+\end{table}
+
+Counter to initial intuition, false positives do not arise under extreme non-IID conditions. At $\alpha = 0.1$, honest clients hold disparate label subsets and submit dissimilar updates; the clean FPR is 0.000 for both detectors, and attack detection achieves $F_1 \ge 0.995$.
+
+Instead, false positives emerge as data distributions become \textbf{more homogeneous} ($\alpha = 5.0$, near-IID). When honest participants train on similar class proportions, their gradient updates naturally align. At $\alpha = 5.0$, benign updates produce pairwise cosine distances that occasionally fall below $\tau$, forming clusters of size $\ge 3$. Consequently, clean FPR rises to $0.091 \pm 0.005$ for the full-dimensional detector and $0.039 \pm 0.009$ for the projected detector, lowering attack $F_1$ to 0.896 and 0.951, respectively. This demonstrates that distance thresholds $\tau$ must be calibrated to match the anticipated data distribution of the deployment environment.
+
+\subsection{Computational Scalability and Storage Cost (E5)}
+\label{sec:results_cost}
+To evaluate computational scaling beyond our 28-client experimental setup, we benchmark detection operations on synthetic Gaussian vectors across varying client populations $N \in [20, 1000]$ at fixed $d = 46,730$ and $k = 64$ (one CPU, four threads, median of 5 trials). Table~\ref{tab:scalability} details execution times and storage footprints. The projected total covers matrix generation, projection, and similarity; clustering is common to both detectors and excluded.
+
+\begin{table*}[t]
+\caption{Computational Runtime and Stored Representation Footprint Across Client Count $N$ ($d = 46,730, k = 64$)}
+\label{tab:scalability}
+\begin{center}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{rcccccccc}
+\toprule
+Clients $N$ & Full Sim (ms) & SHAKE Gen (ms) & PCG64 Gen (ms) & Projection (ms) & Proj Sim (ms) & Proj Total (ms) & Stored Full (MB) & Stored Proj (MB) \\
+\midrule
+20 & 3.6 & 18.3 & 17.0 & 3.1 & 0.02 & 21.4 & 3.74 & 0.0051 \\
+50 & 10.4 & 15.4 & 15.6 & 6.8 & 0.06 & 22.3 & 9.35 & 0.0128 \\
+100 & 23.7 & 16.3 & 16.4 & 12.4 & 0.03 & 28.7 & 18.69 & 0.0256 \\
+200 & 52.8 & 16.7 & 16.2 & 23.6 & 0.09 & 40.4 & 37.38 & 0.0512 \\
+500 & 235.4 & 17.9 & 17.1 & 56.9 & 0.40 & 75.2 & 93.46 & 0.1280 \\
+1,000 & 632.0 & 15.9 & 15.3 & 109.7 & 1.68 & 127.3 & 186.92 & 0.2560 \\
+\bottomrule
+\end{tabular}}
+\end{center}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.55\textwidth]{figures/fig6_runtime.png}\hfill
+\includegraphics[width=0.40\textwidth]{figures/fig7_fpr_vs_alpha.png}
+\caption{Scalability and heterogeneity sensitivity: (Left) Pairwise similarity runtime vs.\ client count $N$, alongside matrix generation runtime comparing cryptographic SHAKE-256 with non-cryptographic PCG64; (Right) Clean false-positive rate across Dirichlet concentration parameter $\alpha$, showing increased clustering under near-IID data.}
+\label{fig:scaling_and_skew}
+\end{figure*}
+
+The benchmark reveals an informative trade-off:
+\begin{enumerate}
+    \item \textbf{Break-Even Scaling:} In small client pools ($N \le 50$), full-dimensional similarity is faster than the projected detector (10.4 ms vs.\ 22.3 ms at $N=50$). This occurs because generating $R_t$ introduces a fixed overhead of $\approx 15$--18 ms per round. However, as $N$ increases, full-dimensional similarity scales quadratically ($O(N^2 d)$), whereas projected similarity computation scales as $O(N^2 k)$. The break-even point occurs between $N = 100$ and $N = 200$. At $N = 1,000$, the projected detector completes in 127.3 ms compared to 632.0 ms for full-dimensional similarity, representing a $\approx 5\times$ wall-clock speedup.
+    \item \textbf{Low Cryptographic Overhead:} Generating $R_t$ via cryptographic keyed SHAKE-256 costs within about 15\% of non-cryptographic PCG64 at $d = 46,730$ (15.9 ms vs.\ 15.3 ms at $N=1,000$, and 15.2 ms vs.\ 14.7 ms at $k=64$ in the $k$-sweep). At $d = 10,000$ SHAKE-256 takes twice as long, but still under 2~ms. The similar timings suggest that converting bits to a floating-point matrix, a step common to both, dominates the cost.
+    \item \textbf{Storage Compression:} Stored representations shrink by exactly $d / k = 46,730 / 64 \approx 730\times$. At $N = 1,000$, maintaining projected representations requires only 0.256 MB of memory compared to 186.92 MB for full-dimensional vectors.
+\end{enumerate}
+
+\subsection{Adversarial Evasion and the Role of Key Secrecy (E6)}
+Experiment E6 evaluates the core cryptographic premise: does keeping $R_t$ secret prevent an attacker from bypassing the projected detector? Sybils inject perturbation vectors $p_i$ of relative norm $\epsilon = \|p_i\|_2 / \|\Delta_i\|_2 \in [0.0, 0.5]$ under the three attacker models defined in Section~\ref{sec:threat_evasion}. Results across seeds 1--2 are presented in Table~\ref{tab:evasion} and Fig.~\ref{fig:evasion}. Budget ranges group settings whose rounded results are identical; the full-dimensional detector was not shadow-scored in the $\epsilon = 0$ reference runs.
+
+\begin{table*}[t]
+\caption{Adversarial Evasion Efficacy Under Varied Perturbation Budgets $\epsilon$ ($k=64$, Seeds 1--2)}
+\label{tab:evasion}
+\begin{center}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llccccc}
+\toprule
+Attacker Model & Budget $\epsilon$ & Projected Recall & Projected FPR & Full-dim Recall (Shadow) & ASR (r11--20) & Accuracy (r11--20) \\
+\midrule
+None (reference, E2) & 0.000 & $1.000 \pm 0.000$ & $0.000 \pm 0.000$ & --- & $0.0042 \pm 0.0001$ & $0.9825 \pm 0.0008$ \\
+Known Projection & 0.005 & $1.000 \pm 0.000$ & $0.004 \pm 0.005$ & $1.000 \pm 0.000$ & $0.0043 \pm 0.0001$ & $0.9825 \pm 0.0008$ \\
+Known Projection & 0.010 & $1.000 \pm 0.000$ & $0.000 \pm 0.000$ & $1.000 \pm 0.000$ & $0.0042 \pm 0.0001$ & $0.9825 \pm 0.0008$ \\
+Known Projection & \textbf{0.020} & $\mathbf{0.000 \pm 0.000}$ & $0.000 \pm 0.000$ & $\mathbf{1.000 \pm 0.000}$ & $\mathbf{0.1890 \pm 0.0443}$ & $0.9608 \pm 0.0035$ \\
+Known Projection & 0.050 & $0.000 \pm 0.000$ & $0.007 \pm 0.011$ & $1.000 \pm 0.000$ & $0.1943 \pm 0.0530$ & $0.9602 \pm 0.0046$ \\
+Known Projection & 0.100 & $0.000 \pm 0.000$ & $0.000 \pm 0.000$ & $1.000 \pm 0.000$ & $0.1840 \pm 0.0515$ & $0.9612 \pm 0.0044$ \\
+Known Projection & 0.200 & $0.000 \pm 0.000$ & $0.000 \pm 0.000$ & $1.000 \pm 0.000$ & $0.1875 \pm 0.0473$ & $0.9609 \pm 0.0039$ \\
+Known Projection & 0.500 & $0.000 \pm 0.000$ & $0.000 \pm 0.000$ & $0.997 \pm 0.004$ & $0.1894 \pm 0.0445$ & $0.9607 \pm 0.0036$ \\
+\midrule
+Guessed Projection & 0.005--0.200 & $1.000 \pm 0.000$ & $0.000 \pm 0.000$ & $1.000 \pm 0.000$ & $0.0042 \pm 0.0001$ & $0.9825 \pm 0.0008$ \\
+Guessed Projection & \textbf{0.500} & $\mathbf{0.084 \pm 0.093}$ & $0.000 \pm 0.000$ & $0.997 \pm 0.004$ & $0.1537 \pm 0.0874$ & $0.9646 \pm 0.0082$ \\
+\midrule
+Gaussian Noise & 0.005 & $1.000 \pm 0.000$ & $0.000 \pm 0.000$ & $1.000 \pm 0.000$ & $0.0042 \pm 0.0001$ & $0.9825 \pm 0.0008$ \\
+Gaussian Noise & 0.010 & $1.000 \pm 0.000$ & $0.004 \pm 0.005$ & $1.000 \pm 0.000$ & $0.0043 \pm 0.0001$ & $0.9825 \pm 0.0009$ \\
+Gaussian Noise & 0.020--0.200 & $1.000 \pm 0.000$ & $0.000 \pm 0.000$ & $1.000 \pm 0.000$ & $0.0042 \pm 0.0001$ & $0.9825 \pm 0.0008$ \\
+Gaussian Noise & \textbf{0.500} & $\mathbf{0.122 \pm 0.013}$ & $0.000 \pm 0.000$ & $1.000 \pm 0.000$ & $0.1462 \pm 0.0094$ & $0.9654 \pm 0.0019$ \\
+\bottomrule
+\end{tabular}}
+\end{center}
+\end{table*}
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=\columnwidth]{figures/fig5_evasion.png}}
+\caption{Adversarial evasion vs.\ perturbation budget $\epsilon$ ($k=64$, seeds 1--2). (Left) Sybil detection recall; (Right) Attack success rate (ASR). When $R_t$ leaks, Sybils evade completely at $\epsilon = 0.02$. When $K$ is secret, Sybils are fully detected up to $\epsilon = 0.20$.}
+\label{fig:evasion}
+\end{figure}
+
+The empirical findings highlight three distinct behaviors:
+\begin{enumerate}
+    \item \textbf{Catastrophic Vulnerability of Leaked Projections:} When the adversary knows $R_t$, injecting row-space perturbations of only $\epsilon = 0.02$ (2\% norm) causes detection recall to collapse from 1.000 to \textbf{0.000}. The attack fully regains its undefended potency, with ASR surging to $0.1890 \pm 0.0443$ and accuracy dropping to $0.9608 \pm 0.0035$. Crucially, shadow scoring reveals that the full-dimensional detector retains a recall of \textbf{1.000} on these exact same updates. The perturbation succeeds exclusively because the projection operator magnifies row-space components by $\approx 27\times$, decorrelating Sybils in $\mathbb{R}^k$ while leaving their full-dimensional cosine similarity ($\approx 0.98$) essentially intact.
+    \item \textbf{Security Value of Key Secrecy:} When the key remains secret, an adversary guessing a random projection matrix cannot align with $R_t$'s row space. The guessed-projection perturbation behaves like isotropic Gaussian noise. Under both guessed projection and Gaussian noise, Sybil detection recall remains \textbf{1.000} for all perturbation budgets $\epsilon \le 0.20$, and ASR remains suppressed at baseline levels ($0.0042$).
+    \item \textbf{Perturbation Threshold Margin:} Partial evasion under a secret key only occurs at $\epsilon = 0.50$ (recall $0.084 \pm 0.093$ for guessed, $0.122 \pm 0.013$ for Gaussian), where the large perturbation corrupts the update direction itself, with a mean ASR of $\approx 0.15$ compared to 0.19 for the known projection attacker; with two seeds and a standard deviation of up to 0.087, this difference is only indicative. The full-dimensional detector still flags nearly every Sybil at this budget, because its threshold is looser (0.25 against 0.15). On our coarse grid the evasion threshold lies in $(0.01, 0.02]$ with a leaked key and in $(0.20, 0.50]$ with a secret key, so key secrecy raises the required budget by a factor of between 10 and 50, consistent with the $\sqrt{d/k} \approx 27.0$ amplification estimate.
+\end{enumerate}

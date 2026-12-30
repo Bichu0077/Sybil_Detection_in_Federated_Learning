@@ -1,0 +1,63 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+% The preceding line is only needed to identify funding in the first footnote. If that is unneeded, please comment it out.
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{algorithm}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{microtype}
+
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+\begin{document}
+
+\title{Secure Sybil Detection in Federated Learning via Cryptographically Keyed Random Projections and Hierarchical Clustering}
+
+\author{
+\IEEEauthorblockN{Author Name 1}
+\IEEEauthorblockA{\textit{Department of Computer Science and Engineering} \\
+\textit{Indian Institute of Information Technology Kottayam}\\
+Kerala, India \\
+Email: author1@placeholder.edu}
+\and
+\IEEEauthorblockN{Author Name 2}
+\IEEEauthorblockA{\textit{Department of Computer Science and Engineering} \\
+\textit{Indian Institute of Information Technology Kottayam}\\
+Kerala, India \\
+Email: author2@placeholder.edu}
+\and
+\IEEEauthorblockN{Author Name 3}
+\IEEEauthorblockA{\textit{Department of Computer Science and Engineering} \\
+\textit{Indian Institute of Information Technology Kottayam}\\
+Kerala, India \\
+Email: author3@placeholder.edu}
+}
+
+\maketitle
+
+\begin{abstract}
+Federated learning (FL) is vulnerable to Sybil attacks, in which an adversary deploys multiple fake client identities to inject coordinated model poisoning updates. Defending against colluding Sybils typically relies on measuring pairwise cosine similarities between high-dimensional client updates. However, full-dimensional similarity detection costs $O(N^2 d)$ operations, quadratic in the number of clients $N$, and demands substantial server-side memory to store historical client parameters ($N \cdot d$ floats). Additionally, naive or public dimensionality reduction creates an exploitable low-dimensional subspace that adaptive attackers can penetrate via targeted perturbations. In this work, we propose a lightweight, cryptographically grounded Sybil defense that combines ephemeral, secret random projections with average-linkage hierarchical clustering. In each communication round, the server derives an independent 256-bit round key via HKDF-SHA256 and streams pseudorandom bits through keyed SHAKE-256 to generate a dense Rademacher ($\pm 1/\sqrt{k}$) projection matrix. Updates are normalized, projected to $k=64$ dimensions, and clustered by cosine distance, filtering clusters of size $\ge 3$ prior to Federated Averaging. Evaluated on an MNIST benchmark with non-IID client partitions and 8 colluding Sybils executing a targeted $7 \to 1$ label-flipping attack, our defense restores clean classification accuracy to 0.9828 and suppresses attack success rate to 0.0038 with zero false positives. Dimensionality reduction compresses stored detection representations by $730\times$ and reduces similarity runtime once the client population exceeds a break-even point between $N = 100$ and $N = 200$. Crucially, systematic evasion experiments demonstrate that per-round key secrecy is vital: while a compromised projection allows Sybils to evade detection with a perturbation budget of only $\epsilon = 0.02$ along the matrix row space, with a secret key every Sybil is still detected at $\epsilon = 0.20$, and evasion at $\epsilon = 0.50$ is only partial.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Federated learning, Sybil attacks, random projection, Johnson--Lindenstrauss lemma, cryptographic pseudorandomness, hierarchical clustering, model poisoning.
+\end{IEEEkeywords}
+
+\input{sections/01_introduction}
+\input{sections/02_related_work}
+\input{sections/03_threat_model}
+\input{sections/04_methodology}
+\input{sections/05_experimental_setup}
+\input{sections/06_results}
+\input{sections/07_discussion}
+\input{sections/08_conclusion}
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

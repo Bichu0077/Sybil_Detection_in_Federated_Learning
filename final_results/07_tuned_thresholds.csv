@@ -1,0 +1,7 @@
+﻿Detector,Projection Dimension k,Tuned Distance Threshold (tau),"Detection F1 Score (attack, seed 0)","False Positive Rate (attack, seed 0)","False Positive Rate (no attack, seed 0)"
+Full-dimensional,not applicable,0.25,1.0,0.0,0.0
+Projected,16,0.12,1.0,0.0,0.0
+Projected,32,0.2,1.0,0.0,0.0
+Projected,64,0.15,1.0,0.0,0.0
+Projected,128,0.2,1.0,0.0,0.0
+Projected,256,0.2,1.0,0.0,0.0

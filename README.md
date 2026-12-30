@@ -234,6 +234,11 @@ python experiments/run_scalability.py --threads 4
 python experiments/summarize.py; python experiments/make_plots.py
 ```
 
+To export every table as CSV files and one Excel workbook with descriptive column names, run
+`pip install -e ".[excel]"` and then `python experiments/export_results.py`. It writes
+`final_results/`, and adds per-seed and per-round tables when the raw runs in `results/suite/`
+are present.
+
 `summarize.py` and `make_plots.py` regenerate the committed `results/summary/` and `plots/` from
 your runs. Compare them with the committed versions, for example with `git diff --stat`.
 
@@ -388,6 +393,7 @@ tests/                  pytest suite (167 tests)
 docs/                   RESULTS.md, DECISIONS.md, PROGRESS.md, EXECUTION_PLAN.md
 results/summary/        generated result tables (committed)
 plots/                  generated figures (committed)
+final_results/          all result tables as CSV and Excel (written by export_results.py)
 setup_windows.bat       one-click Windows setup
 demo.bat                two-run live demo (attack undefended, then projected detector)
 ```

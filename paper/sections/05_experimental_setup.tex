@@ -1,0 +1,56 @@
+\section{Experimental Setup}
+
+\subsection{Dataset and Non-IID Partitioning}
+We evaluate our system on the standard MNIST digit classification benchmark \cite{lecun1998mnist}, comprising 60,000 training images and 10,000 testing images of dimension $28 \times 28$. Input images are normalized with mean 0.1307 and standard deviation 0.3081.
+
+To simulate real-world federated heterogeneity, the training data is partitioned across $N_{\text{honest}} = 20$ honest clients using a Dirichlet distribution over label proportions with concentration parameter $\alpha$. By default, $\alpha = 0.5$, producing moderate label skew. A minimum threshold of 50 samples per client is enforced by resampling if necessary. In our sensitivity experiments (Section~\ref{sec:results_skew}), we evaluate $\alpha \in \{0.1, 0.5, 5.0\}$, spanning severe heterogeneity ($\alpha = 0.1$) to near-homogeneous distributions ($\alpha = 5.0$).
+
+To guarantee that clean and attacked experiments share strictly identical honest client data, $1,000$ training images of digit 7 are withheld as an attacker pool $\mathcal{P}_{\text{atk}}$ prior to honest client partitioning across \textbf{all} runs. Honest clients partition the remaining 59,000 images.
+
+\subsection{Model Architecture and Local Training}
+All experiments employ a compact convolutional neural network (\texttt{SmallCNN}) without Batch Normalization. The architecture consists of:
+\begin{enumerate}
+    \item Conv2D(1 $\to$ 16, $5 \times 5$ kernel) $\to$ ReLU $\to$ MaxPool2D(2);
+    \item Conv2D(16 $\to$ 32, $5 \times 5$ kernel) $\to$ ReLU $\to$ MaxPool2D(2);
+    \item Flatten $\to$ Linear(512 $\to$ 64) $\to$ ReLU $\to$ Linear(64 $\to$ 10).
+\end{enumerate}
+The total parameter count is $d = 46,730$ trainable floats. Omitting Batch Normalization ensures that client parameter differentials $\Delta_i$ represent the entire model state without tracking running-mean or variance buffers.
+
+Federated training runs for $T = 20$ communication rounds. In each round, every client executes $E = 1$ local epoch of mini-batch SGD with batch size 32, learning rate $\eta = 0.05$, and momentum 0.0. All clients participate in every round.
+
+\subsection{Attack Configuration}
+We configure a targeted label-flipping attack with source class $y_{\text{src}} = 7$ and target class $y_{\text{tgt}} = 1$. The adversary instantiates $m = 8$ Sybil clients that join the 20 honest participants ($N = 28$ total, representing 28.6\% malicious identities). Each Sybil draws $n_{\text{sybil}} = 500$ samples without replacement from $\mathcal{P}_{\text{atk}}$ (allowing sample overlap between Sybils) and relabels all source-class samples as target class 1. Across all 8 Sybils, 4,000 sample-passes are executed per round out of approximately 63,000 total client samples, conferring the adversary roughly 6.3\% of the sample-weighted FedAvg average. Sybils report their authentic local sample counts to the aggregator.
+
+\subsection{Baseline Defenses}
+We benchmark the proposed projected detector against three baselines:
+\begin{itemize}
+    \item \textbf{FedAvg (Undefended):} Standard linear sample-weighted averaging \cite{mcmahan2017communication} without client filtering.
+    \item \textbf{Coordinate-wise Median:} Replaces weighted averaging with the coordinate-wise median across client updates \cite{yin2018byzantine}, ignoring client sample weights.
+    \item \textbf{Full-Dimensional Detector:} Executes the identical average-linkage hierarchical clustering pipeline directly on full-dimensional normalized updates $\hat{\Delta}_i \in \mathbb{R}^d$ without dimensionality reduction.
+\end{itemize}
+
+\subsection{Hyperparameter Tuning and Validation Protocol}
+To prevent data snooping and ensure unbiased evaluation, all detector distance thresholds $\tau$ were tuned strictly on an independent run with \textbf{seed 0}. The tuning protocol sweeps candidate thresholds $\tau \in [0.02, 0.50]$ and selects:
+\begin{equation}
+\begin{split}
+    \tau^* = {} & \arg\max_{\tau} F_1(\tau) \\
+    \text{s.t.} \quad & \text{FPR}_{\text{clean}}(\tau) \le 0.05,\ \text{FPR}_{\text{atk}}(\tau) \le 0.05
+\end{split}
+\end{equation}
+breaking ties in favor of larger $\tau$. The resulting tuned thresholds are:
+\begin{itemize}
+    \item Full-dimensional detector: $\tau = 0.25$;
+    \item Projected detector ($k=16$): $\tau = 0.12$;
+    \item Projected detector ($k=32, 128, 256$): $\tau = 0.20$;
+    \item Projected detector ($k=64$, default): $\tau = 0.15$.
+\end{itemize}
+All experimental findings reported throughout this paper are evaluated on \textbf{held-out seeds 1--3} (E1, E2) or seeds 1--2 (E3, E6) using these frozen thresholds.
+
+\subsection{Evaluation Metrics}
+\begin{itemize}
+    \item \textbf{Test Accuracy:} Classification accuracy evaluated on the 10,000 clean MNIST test samples. Because accuracy and attack success rate oscillate across rounds, we average each run over its final 10 rounds (rounds 11--20) and report the mean and sample standard deviation of these run averages across seeds.
+    \item \textbf{Attack Success Rate (ASR):} The proportion of clean test samples belonging to the source class ($y_{\text{src}} = 7$, 1,028 images) that the global model classifies as target class $y_{\text{tgt}} = 1$. Aggregated in the same way as accuracy.
+    \item \textbf{Detection Efficacy ($F_1$, Recall, FPR):} Confusion counts (True Positives, False Positives, False Negatives, True Negatives) are summed across all 20 communication rounds of each run (micro-averaged). We report Recall $= \frac{\text{TP}}{\text{TP} + \text{FN}}$, False Positive Rate $\text{FPR} = \frac{\text{FP}}{\text{FP} + \text{TN}}$, and $F_1 = \frac{2 \text{TP}}{2 \text{TP} + \text{FP} + \text{FN}}$.
+    \item \textbf{Cosine Distortion:} The absolute error $|S_{ij}^{\text{proj}} - S_{ij}^{\text{full}}|$ across all client pairs, summarized per round by the mean, 95th percentile, and maximum error, then averaged over rounds and runs.
+    \item \textbf{Execution Runtime:} High-resolution CPU wall-clock times recorded across matrix generation, projection, similarity calculation, and clustering stages.
+\end{itemize}

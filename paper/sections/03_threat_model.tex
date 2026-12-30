@@ -1,0 +1,50 @@
+\section{System and Threat Model}
+
+\subsection{Federated Learning System Model}
+We consider a standard horizontal federated learning system coordinating $N$ participating clients indexed by $i \in \{1, \dots, N\}$. The system optimizes a parameter vector $w \in \mathbb{R}^d$ across distributed local datasets $\mathcal{D}_i$. Training proceeds across synchronous rounds $t = 1, \dots, T$:
+\begin{enumerate}
+    \item The central server broadcasts the current global parameter vector $w_t \in \mathbb{R}^d$ to all participating clients.
+    \item Each client $i$ initializes its local model with $w_t$ and executes $E$ epochs of local stochastic gradient descent (SGD) over mini-batches drawn from $\mathcal{D}_i$ with learning rate $\eta$, producing updated parameters $w_{i, t}$.
+    \item Each client computes its parameter differential:
+    \begin{equation}
+        \Delta_{i, t} = w_{i, t} - w_t \in \mathbb{R}^d
+    \end{equation}
+    and transmits $\Delta_{i, t}$ along with its local sample count $n_i = |\mathcal{D}_i|$ to the server.
+    \item The server inspects the submitted updates, filters suspected malicious participants, and computes the new global parameter vector via sample-weighted Federated Averaging (FedAvg):
+    \begin{equation}
+        w_{t+1} = w_t + \sum_{i \in \mathcal{A}_t} \frac{n_i}{\sum_{j \in \mathcal{A}_t} n_j} \Delta_{i, t}
+    \end{equation}
+    where $\mathcal{A}_t \subseteq \{1, \dots, N\}$ represents the set of accepted client updates.
+\end{enumerate}
+
+\subsection{Adversary and Sybil Threat Model}
+The central server is assumed fully trusted to execute the defense faithfully and maintain secret key material. However, the server operates on individual plaintext updates without secure aggregation.
+
+The network includes an active adversary that controls $m$ malicious Sybil clients, yielding a total roster of $N = N_{\text{honest}} + m$ participants. The Sybils join the network under distinct pseudonyms at arbitrary positions. In our evaluation, $N_{\text{honest}} = 20$ and $m = 8$, representing an adversary that commands $m / N \approx 28.6\%$ of all network identities.
+
+The Sybils collude to execute a targeted label-flipping poisoning attack. Rather than drawing data from an honest partition, the adversary operates an isolated pool $\mathcal{P}_{\text{atk}}$ of training samples belonging exclusively to a chosen source class $y_{\text{src}} \in \{0, \dots, C-1\}$. In each run, $|\mathcal{P}_{\text{atk}}| = 1,000$ source samples are withheld prior to honest client partitioning. Each Sybil $s \in \{1, \dots, m\}$ draws $n_{\text{sybil}} = 500$ samples from $\mathcal{P}_{\text{atk}}$ uniformly at random without replacement (allowing overlap across Sybils) and trains locally with all source labels systematically flipped to target class $y_{\text{tgt}}$. Sybils report their true sample counts $n_{\text{sybil}}$ to the aggregator. This setup ensures that Sybil updates share a common adversarial objective while maintaining non-identical training data and independent mini-batch sequencing.
+
+The adversary possesses complete knowledge of the model architecture, training hyperparameters, the server's defense algorithm, the projected dimension $k$, and the distance threshold $\tau$. However, the adversary \textbf{does not possess} the server's master cryptographic key $K$, nor the per-round projection matrix $R_t$. In addition, the server reveals no per-round feedback or detection scores to the clients, preventing the adversary from querying the detector as an oracle across rounds.
+
+\subsection{Adversarial Evasion Formulations}
+\label{sec:threat_evasion}
+To evaluate the security value of key secrecy, we formalize an evasion setting where Sybils attempt to disrupt pairwise similarity clustering by adding a norm-bounded perturbation vector $p_{i, t}$ to their computed update:
+\begin{equation}
+    \tilde{\Delta}_{i, t} = \Delta_{i, t} + p_{i, t}, \quad \text{with } \|p_{i, t}\|_2 = \epsilon \|\Delta_{i, t}\|_2
+\end{equation}
+where $\epsilon \ge 0$ denotes the relative perturbation budget. Because the server aggregates the submitted update $\tilde{\Delta}_{i, t}$, choosing a large $\epsilon$ dilutes the malicious gradient, establishing a direct trade-off between evasion and poisoning efficacy.
+
+We evaluate three adversary capabilities based on projection knowledge:
+\begin{enumerate}
+    \item \textbf{Known Projection (\texttt{known\_projection}):} The server's projection matrix $R_t \in \mathbb{R}^{k \times d}$ has leaked or is public. The attacker crafts $p_{i, t}$ as the minimum-norm preimage of an independent $k$-dimensional Gaussian direction $v_i \sim \mathcal{N}(0, I_k)$:
+    \begin{equation}
+        p_{i, t} = R_t^T (R_t R_t^T)^{-1} v_i \cdot \frac{\epsilon \|\Delta_{i, t}\|_2}{\|R_t^T (R_t R_t^T)^{-1} v_i\|_2}
+    \end{equation}
+    By construction, $p_{i, t}$ lies entirely within the row space of $R_t$. When projected, $R_t p_{i, t} \propto v_i$, which decorrelates the Sybil updates in projected space $\mathbb{R}^k$. Geometrically, the projection operator amplifies perturbations in its row space by a factor of approximately $\sqrt{d / k}$. For our parameters ($d = 46,730$, $k = 64$), this amplification factor is:
+    \begin{equation}
+        \sqrt{\frac{d}{k}} = \sqrt{\frac{46,730}{64}} \approx 27.0
+    \end{equation}
+    Consequently, an update perturbation of only $\epsilon = 0.02$ (2\%) in $\mathbb{R}^d$ expands to an effective perturbation of roughly $0.02 \times 27 \approx 0.54$ in $\mathbb{R}^k$, drastically shifting projected cosine similarity while leaving full-dimensional similarity largely intact.
+    \item \textbf{Guessed Projection (\texttt{guessed\_projection}):} The master key $K$ remains secret. The adversary generates an independent random projection matrix $\tilde{R}_t$ using an independent pseudorandom seed. The Sybils compute row-space perturbations with respect to $\tilde{R}_t$. Because $\tilde{R}_t$ is unrelated to $R_t$, the perturbation $p_{i, t}$ behaves like isotropic noise under the true projection $R_t$.
+    \item \textbf{Gaussian Noise (\texttt{gaussian}):} Sybils perturb their updates along random isotropic directions sampled from $\mathcal{N}(0, I_d)$, scaled to norm $\epsilon \|\Delta_{i, t}\|_2$.
+\end{enumerate}

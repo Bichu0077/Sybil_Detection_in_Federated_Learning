@@ -1,0 +1,8 @@
+﻿Sybils x Images per Sybil,Total Clients,Sybil Share of Training Samples,Final Test Accuracy,Attack Success Rate - Mean (rounds 11-20),Attack Success Rate - Min to Max (rounds 11-20)
+clean,20,0%,0.9867,0.004,0.003 – 0.005
+4 × 500,24,3.3%,0.9845,0.017,0.011 – 0.028
+"4 × 1,000",24,6.3%,0.982,0.108,0.038 – 0.202
+8 × 500,28,6.3%,0.9784,0.12,0.057 – 0.196
+10 × 500,30,7.8%,0.9853,0.245,0.012 – 0.732
+"8 × 1,000",28,11.9%,0.8964,0.449,0.010 – 0.918
+"10 × 1,000",30,14.5%,0.9847,0.47,0.012 – 0.945
