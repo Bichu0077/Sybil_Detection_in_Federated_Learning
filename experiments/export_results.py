@@ -1,7 +1,7 @@
 """Export every result table as CSV files and one Excel workbook with descriptive column names.
 
-Reads results/summary/*.csv, configs/ and the development-run tables in docs/PROGRESS.md; runs no
-experiment. "mean ± std" cells are split into two numeric columns. If the raw runs are present
+Reads results/summary/*.csv and configs/; runs no experiment. The two development-run tables come from
+the local build log docs/PROGRESS.md (not in git) or, without it, from their existing CSV files. "mean ± std" cells are split into two numeric columns. If the raw runs are present
 (results/suite/, git-ignored), per-seed, per-round and shadow-scoring tables are exported as well.
 
 Usage:  python experiments/export_results.py          (needs openpyxl: pip install -e ".[excel]")
@@ -171,9 +171,13 @@ def configuration() -> list[dict]:
     return rows
 
 
-def progress_table(first_header: str, columns: list[str]) -> list[dict]:
-    """A Markdown table from docs/PROGRESS.md, found by the start of its header row."""
-    lines = (REPO / "docs" / "PROGRESS.md").read_text(encoding="utf-8").splitlines()
+def progress_table(name: str, first_header: str, columns: list[str]) -> list[dict]:
+    """A Markdown table from docs/PROGRESS.md, found by its header row; else the already exported CSV."""
+    log = REPO / "docs" / "PROGRESS.md"
+    if not log.exists():
+        with open(OUT / f"{name}.csv", newline="", encoding="utf-8-sig") as fh:
+            return [{c: num(v) for c, v in row.items()} for row in csv.DictReader(fh)]
+    lines = log.read_text(encoding="utf-8").splitlines()
     start = next(i for i, line in enumerate(lines) if line.startswith(first_header))
     rows = []
     for line in lines[start + 2:]:
@@ -185,13 +189,13 @@ def progress_table(first_header: str, columns: list[str]) -> list[dict]:
 
 
 def attack_strength() -> list[dict]:
-    return progress_table("| Sybils × images |", [
+    return progress_table("09_dev_attack_strength", "| Sybils × images |", [
         "Sybils x Images per Sybil", "Total Clients", "Sybil Share of Training Samples", "Final Test Accuracy",
         "Attack Success Rate - Mean (rounds 11-20)", "Attack Success Rate - Min to Max (rounds 11-20)"])
 
 
 def own_shard() -> list[dict]:
-    return progress_table("| Split | Sybils |", [
+    return progress_table("10_dev_own_shard_attack", "| Split | Sybils |", [
         "Data Split", "Number of Sybils", "Source-Class Samples Held by Sybils (share)", "Final Test Accuracy",
         "Final Attack Success Rate", "Attack Success Rate over Rounds 1-20"])
 

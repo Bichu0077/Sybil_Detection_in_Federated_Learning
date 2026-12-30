@@ -17,7 +17,7 @@ The study asks three questions:
    tries to evade it?
 
 > Research prototype. It is not a production defence and not a cryptographic proof. See
-> [Security assumptions](#security-assumptions) and `docs/DECISIONS.md`.
+> [Security assumptions](#security-assumptions).
 
 ---
 
@@ -62,8 +62,7 @@ Setup: MNIST, small CNN (46,730 parameters), 20 honest clients with non-IID data
 
 ![E6 evasion results](plots/fig5_evasion.png)
 
-Full findings, limitations and all figures: `docs/RESULTS.md`, `results/summary/tables.md`,
-`plots/`.
+All result tables and figures: `results/summary/tables.md`, `final_results/`, `plots/`.
 
 ---
 
@@ -390,7 +389,6 @@ src/sybil_fl/
 experiments/            run_central.py (E0), run_main.py (one run), run_suite.py (the study),
                         tune_thresholds.py, run_scalability.py (E5), summarize.py, make_plots.py
 tests/                  pytest suite (167 tests)
-docs/                   RESULTS.md, DECISIONS.md, PROGRESS.md, EXECUTION_PLAN.md
 results/summary/        generated result tables (committed)
 plots/                  generated figures (committed)
 final_results/          all result tables as CSV and Excel (written by export_results.py)
@@ -423,8 +421,7 @@ known projection, and E6 measures how much it matters.
 
 `K` and the round keys are never written to results or logs, and a test checks this. Further
 limitations: the server sees individual updates (no secure aggregation), and creating Sybil
-identities is not prevented; only their colluding updates are detected. See `docs/RESULTS.md` for
-the full list.
+identities is not prevented; only their colluding updates are detected.
 
 ---
 
@@ -432,7 +429,4 @@ the full list.
 
 | File | What it holds |
 |---|---|
-| `docs/RESULTS.md` | findings, verdicts on the hypotheses, limitations, figure index, references |
-| `docs/DECISIONS.md` | design decisions D1–D12 and why (D3/D4 cryptography, D9 attacker data, D10 evasion attacker, D11 detector) |
-| `docs/PROGRESS.md` | step-by-step build log with tests and results |
 | `results/summary/tables.md` | every result table, generated from the runs |
